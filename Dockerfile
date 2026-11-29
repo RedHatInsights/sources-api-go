@@ -1,7 +1,7 @@
 ################################
 # STEP 1 build executable binary
 ################################
-FROM registry.access.redhat.com/hi/go:latest-fips-builder@sha256:12999eb49f363d9e580dde98e911bd5ba3a9d1deb484d77ab8822720e32bbc97 AS builder
+FROM registry.access.redhat.com/hi/go:latest-fips-builder@sha256:b72993ea7e4bba8af9d7fdc1c8c0388b7e6731eb4e70da2c742e1db5108c44fa AS builder
 
 USER 0
 
@@ -24,7 +24,7 @@ RUN if [ -f /cachi2/cachi2.env ]; then . /cachi2/cachi2.env; fi && \
 ############################
 # STEP 2 build a small image
 ############################
-FROM registry.access.redhat.com/hi/go:latest-fips@sha256:ebba7318a970b8a5388ea4248e9e0b3d6bc78a0c68c9f0f937633948ff8cc8bc
+FROM registry.access.redhat.com/hi/go:latest-fips@sha256:2999311a79073151b72acbf563e89667545851de217f40ce6d1cf96407156104
 
 # The Sources API leaves the RDS CA in a file when the Clowder configuration
 # is loaded. In order to avoid permission errors when writing the file to
