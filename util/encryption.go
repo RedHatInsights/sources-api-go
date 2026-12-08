@@ -431,8 +431,19 @@ func encodeGCM(plaintext string, encKey string) ([]byte, error) {
 }
 
 // decodeGCM decrypts an AES-GCM ciphertext produced by encodeGCM.
-// Expects: schemeGCM(1) || nonce(12) || ciphertext+tag.
+// Expects: schemeGCM(1) || nonce(12) || ciphertext+tag. The scheme byte is
+// validated before any crypto setup runs: a blob this build cannot
+// interpret must fail as an unknown format version, never masquerade as a
+// key or authentication failure.
 func decodeGCM(data []byte, encKey string) (string, error) {
+	if len(data) < 1 {
+		return "", fmt.Errorf("ciphertext too short to carry a format version byte: got %d bytes", len(data))
+	}
+
+	if data[0] != schemeGCM {
+		return "", fmt.Errorf("unknown ciphertext format version 0x%02x (this build understands 0x%02x only)", data[0], schemeGCM)
+	}
+
 	block, err := aes.NewCipher([]byte(encKey))
 	if err != nil {
 		return "", err

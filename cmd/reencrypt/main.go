@@ -15,8 +15,11 @@
 //
 // Both modes are non-destructive by construction: writes are compare-and-
 // swap guarded so a concurrent API write always wins, and the source value
-// is never overwritten in place by the bootstrap mode. See
-// the encryption migration runbook for the full migration plan.
+// is never overwritten in place by the bootstrap mode. Every write is also
+// preceded by an in-memory round-trip verification of the new ciphertext —
+// a ciphertext that does not decrypt back to its plaintext never reaches
+// the database. See the encryption migration runbook for the full
+// migration plan.
 //
 // Requires ENCRYPTION_KEYS (or the ENCRYPTION_KEY shorthand) to be set; the
 // process refuses to start otherwise.
@@ -311,7 +314,8 @@ func rotateRow(db *gorm.DB, row pendingAuth, dryRun bool) rowResult {
 
 // transformLegacyCiphertext decrypts a legacy-column value with the
 // pre-rotation key and re-encrypts the plaintext with AES-GCM and the
-// active keyring key.
+// active keyring key. The result is round-trip verified before it is
+// returned for writing.
 func transformLegacyCiphertext(legacy string) (string, error) {
 	plaintext, err := util.DecryptLegacyCBC(legacy)
 	if err != nil {
@@ -323,12 +327,19 @@ func transformLegacyCiphertext(legacy string) (string, error) {
 		return "", fmt.Errorf("GCM encrypt: %w", err)
 	}
 
+	if err := verifyRoundTrip(encrypted, plaintext); err != nil {
+		return "", err
+	}
+
 	return encrypted, nil
 }
 
 // rotateGCMCiphertext decrypts a GCM value with the keyring entry named by
 // recordedID (the active key when nil) and re-encrypts it with the active
-// key.
+// key. The result is round-trip verified before it is returned for
+// writing — in rotate mode the write overwrites the row's only copy of the
+// ciphertext, so a broken encrypt path must be caught here, in memory,
+// rather than discovered as per-row read failures afterwards.
 func rotateGCMCiphertext(ciphertext string, recordedID *string) (string, error) {
 	plaintext, err := decryptGCMByRecordedID(ciphertext, recordedID)
 	if err != nil {
@@ -340,7 +351,29 @@ func rotateGCMCiphertext(ciphertext string, recordedID *string) (string, error) 
 		return "", fmt.Errorf("GCM encrypt: %w", err)
 	}
 
+	if err := verifyRoundTrip(encrypted, plaintext); err != nil {
+		return "", err
+	}
+
 	return encrypted, nil
+}
+
+// verifyRoundTrip decrypts freshly-produced ciphertext with the active key
+// and asserts it matches the plaintext it was produced from. This is the
+// "confirm the new version works before retiring the old one" gate: a
+// mismatch means the encrypt path is broken, and broken ciphertext must
+// never be written. The error deliberately contains no plaintext material.
+func verifyRoundTrip(encrypted, plaintext string) error {
+	decrypted, err := util.DecryptGCM(encrypted)
+	if err != nil {
+		return fmt.Errorf("round-trip verification: new ciphertext does not decrypt with active key %q: %w", util.ActiveKeyID(), err)
+	}
+
+	if decrypted != plaintext {
+		return fmt.Errorf("round-trip verification: new ciphertext decrypts to a different plaintext (got %d bytes, want %d bytes)", len(decrypted), len(plaintext))
+	}
+
+	return nil
 }
 
 func decryptGCMByRecordedID(ciphertext string, recordedID *string) (string, error) {

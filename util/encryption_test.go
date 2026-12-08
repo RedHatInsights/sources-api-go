@@ -275,6 +275,40 @@ func TestDecryptTamperedGCM(t *testing.T) {
 	}
 }
 
+// TestDecryptGCMUnknownSchemeByte pins the fail-fast contract on the format
+// version byte: a blob stamped with a scheme this build does not understand
+// is rejected as an unknown format version — before any crypto runs —
+// rather than reported as a GCM authentication or key failure.
+func TestDecryptGCMUnknownSchemeByte(t *testing.T) {
+	setPrimaryTestKey()
+
+	enc, err := Encrypt("some-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := base64.RawStdEncoding.DecodeString(enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw[0] = 0x02 // a future format version this build cannot interpret
+
+	_, err = DecryptGCM(base64.RawStdEncoding.EncodeToString(raw))
+	if err == nil {
+		t.Fatal("expected an error for an unknown format version")
+	}
+
+	if !strings.Contains(err.Error(), "unknown ciphertext format version") {
+		t.Errorf("error should name the unknown format version, got: %v", err)
+	}
+
+	// Empty ciphertext fails fast on the same check.
+	if _, err := DecryptGCM(""); err == nil {
+		t.Error("expected an error for empty ciphertext")
+	}
+}
+
 func TestBadFormat(t *testing.T) {
 	setPrimaryTestKey()
 

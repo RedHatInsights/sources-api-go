@@ -210,3 +210,46 @@ func TestMigrateRowStatusValues(t *testing.T) {
 		t.Error("row status constants must be distinct")
 	}
 }
+
+// TestVerifyRoundTrip covers the pre-write gate: fresh active-key ciphertext
+// verifies; ciphertext the active key cannot decrypt, and ciphertext of a
+// different plaintext, both fail.
+func TestVerifyRoundTrip(t *testing.T) {
+	t.Cleanup(func() { util.ResetEncryptionKeys() })
+
+	ring := map[string]string{"a": strings.Repeat("A", 32), "b": strings.Repeat("B", 32)}
+	util.OverrideEncryptionKeyring(ring, "a")
+
+	good, err := util.Encrypt("the-secret")
+	if err != nil {
+		t.Fatalf("Encrypt failed: %v", err)
+	}
+
+	if err := verifyRoundTrip(good, "the-secret"); err != nil {
+		t.Errorf("fresh active-key ciphertext should verify: %v", err)
+	}
+
+	// Valid ciphertext, wrong plaintext: the byte-comparison branch.
+	if err := verifyRoundTrip(good, "another-secret"); err == nil {
+		t.Error("expected verification to fail for a different plaintext")
+	}
+
+	// Ciphertext the active key cannot decrypt — the misconfiguration
+	// class (e.g. the active key flipped between encrypt and verify) that
+	// verification exists to catch before anything is written.
+	util.OverrideEncryptionKeyring(ring, "b")
+
+	if err := verifyRoundTrip(good, "the-secret"); err == nil {
+		t.Error("expected verification to fail for ciphertext the active key cannot decrypt")
+	}
+}
+
+// TestVerifyRoundTripGarbage pins that undecryptable input is an error, not
+// a silent pass — GCM's auth tag makes garbage loud.
+func TestVerifyRoundTripGarbage(t *testing.T) {
+	setupBackfillKeys(t)
+
+	if err := verifyRoundTrip("not-a-ciphertext", "the-secret"); err == nil {
+		t.Error("expected verification to fail for garbage ciphertext")
+	}
+}
