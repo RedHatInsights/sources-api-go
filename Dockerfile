@@ -17,9 +17,10 @@ RUN if [ -f /cachi2/cachi2.env ]; then . /cachi2/cachi2.env; fi && \
 # Now copy the rest of the files for build
 COPY . .
 
-# Build the binary using the local cached modules
+# Build the binaries using the local cached modules
 RUN if [ -f /cachi2/cachi2.env ]; then . /cachi2/cachi2.env; fi && \
-    go build -ldflags "-w -s" -o sources-api-go .
+    go build -ldflags "-w -s" -o sources-api-go . && \
+    go build -ldflags "-w -s" -o reencrypt ./cmd/reencrypt
 
 ############################
 # STEP 2 build a small image
@@ -36,8 +37,12 @@ FROM registry.access.redhat.com/hi/go:latest-fips@sha256:b0856f40b8b34a5289830bd
 WORKDIR /app
 RUN chmod 777 /app
 
-# Copy the binary and the license.
+# Copy the binaries and the license. The reencrypt tool ships next to the
+# server so it can be run against the deployed environment (e.g. via an
+# ephemeral container or kubectl exec with the pod's encryption env) — see
+# the encryption migration runbook for its modes.
 COPY --from=builder /workspace/sources-api-go /app/sources-api-go
+COPY --from=builder /workspace/reencrypt /app/reencrypt
 COPY licenses/LICENSE /app/licenses/LICENSE
 
 USER 1001
