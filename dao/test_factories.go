@@ -306,7 +306,8 @@ func CreateSecretByName(name string, tenantID *int64, userID *int64) (*m.Authent
 
 	// Route through SetPassword so the row lands in the right column(s)
 	// (password_hash_gcm, plus the legacy column while dual-writing).
-	if err := secret.SetPassword(util.StringRef("password")); err != nil {
+	err := secret.SetPassword(new("password"))
+	if err != nil {
 		return nil, err
 	}
 
@@ -314,7 +315,7 @@ func CreateSecretByName(name string, tenantID *int64, userID *int64) (*m.Authent
 		secret.UserID = userID
 	}
 
-	err := secretDao.Create(secret)
+	err = secretDao.Create(secret)
 
 	return secret, err
 }

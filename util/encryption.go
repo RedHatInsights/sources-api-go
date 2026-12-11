@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"runtime"
@@ -98,7 +99,7 @@ func loadEncryptionKeyring() (map[string]string, string, error) {
 	keys := map[string]string{}
 
 	if raw := os.Getenv("ENCRYPTION_KEYS"); raw != "" {
-		for _, entry := range strings.Split(raw, ",") {
+		for entry := range strings.SplitSeq(raw, ",") {
 			entry = strings.TrimSpace(entry)
 			if entry == "" {
 				return nil, "", fmt.Errorf("ENCRYPTION_KEYS contains an empty entry")
@@ -520,9 +521,7 @@ func padString(text string, blockSize int) string {
 func OverrideEncryptionKeyring(keys map[string]string, activeID string) {
 	encryptionKeys = make(map[string]string, len(keys))
 
-	for id, key := range keys {
-		encryptionKeys[id] = key
-	}
+	maps.Copy(encryptionKeys, keys)
 
 	activeKeyID = activeID
 }

@@ -96,8 +96,11 @@ func TestDecryptLegacyCBCWithOldKey(t *testing.T) {
 	// The rotation scenario: the primary key is new, the legacy vector was
 	// encrypted with the pre-rotation key (here: testKeyA loaded as legacy).
 	ResetEncryptionKeys()
+
 	bin, _ := base64.RawStdEncoding.DecodeString(testKeyAB64)
+
 	OverrideEncryptionKey(strings.Repeat("P", 32))
+
 	OverrideLegacyEncryptionKey(string(bin))
 
 	out, err := DecryptLegacyCBC(legacyCBCTestVector)
@@ -173,7 +176,8 @@ func TestGCMWrongKeyFailsLoudly(t *testing.T) {
 	// Simulate the "wrong" side of a rotation: a different key.
 	OverrideEncryptionKey(strings.Repeat("Q", 32))
 
-	if _, err := DecryptGCM(encrypted); err == nil {
+	_, err = DecryptGCM(encrypted)
+	if err == nil {
 		t.Error("expected DecryptGCM to fail on ciphertext encrypted with a different key")
 	}
 }
@@ -188,7 +192,8 @@ func TestDecryptGCMDoesNotSilentlyFallBackToLegacy(t *testing.T) {
 
 	// A legacy ciphertext is not valid GCM input: it must error, not return
 	// garbage.
-	if _, err := DecryptGCM(legacyCBCTestVector); err == nil {
+	_, err := DecryptGCM(legacyCBCTestVector)
+	if err == nil {
 		t.Error("expected DecryptGCM to reject legacy CBC ciphertext")
 	}
 }
@@ -197,11 +202,13 @@ func TestLegacyFunctionsRequireLegacyKey(t *testing.T) {
 	ResetEncryptionKeys()
 	setPrimaryTestKey()
 
-	if _, err := EncryptLegacyCBC("x"); err == nil {
+	_, err := EncryptLegacyCBC("x")
+	if err == nil {
 		t.Error("expected EncryptLegacyCBC to fail without a legacy key")
 	}
 
-	if _, err := DecryptLegacyCBC(legacyCBCTestVector); err == nil {
+	_, err = DecryptLegacyCBC(legacyCBCTestVector)
+	if err == nil {
 		t.Error("expected DecryptLegacyCBC to fail without a legacy key")
 	}
 }
@@ -233,7 +240,8 @@ func TestLegacyRoundTripDualKey(t *testing.T) {
 	}
 
 	// The GCM path must not "successfully" decrypt legacy data.
-	if _, err := DecryptGCM(legacy); err == nil {
+	_, err = DecryptGCM(legacy)
+	if err == nil {
 		t.Error("expected DecryptGCM to fail on legacy CBC ciphertext")
 	}
 
@@ -270,7 +278,8 @@ func TestDecryptTamperedGCM(t *testing.T) {
 	raw[len(raw)-1] ^= 0xff
 	tampered := base64.RawStdEncoding.EncodeToString(raw)
 
-	if _, err := DecryptGCM(tampered); err == nil {
+	_, err = DecryptGCM(tampered)
+	if err == nil {
 		t.Error("expected GCM decryption to fail on tampered ciphertext")
 	}
 }
@@ -304,7 +313,8 @@ func TestDecryptGCMUnknownSchemeByte(t *testing.T) {
 	}
 
 	// Empty ciphertext fails fast on the same check.
-	if _, err := DecryptGCM(""); err == nil {
+	_, err = DecryptGCM("")
+	if err == nil {
 		t.Error("expected an error for empty ciphertext")
 	}
 }
@@ -365,11 +375,13 @@ func TestInitializeEncryptionLoadsLegacyKey(t *testing.T) {
 	}
 
 	// The self-test ran as part of initialization; verify both paths work.
-	if _, err := Encrypt("probe"); err != nil {
+	_, err := Encrypt("probe")
+	if err != nil {
 		t.Errorf("Encrypt after InitializeEncryption failed: %v", err)
 	}
 
-	if _, err := EncryptLegacyCBC("probe"); err != nil {
+	_, err = EncryptLegacyCBC("probe")
+	if err != nil {
 		t.Errorf("EncryptLegacyCBC after InitializeEncryption failed: %v", err)
 	}
 }
@@ -483,7 +495,8 @@ func TestEncryptionKeyringMapRoundTrip(t *testing.T) {
 	}
 
 	// ...and NOT through the other keyring entry.
-	if _, err := DecryptGCMWithKeyID(encrypted, "k1"); err == nil {
+	_, err = DecryptGCMWithKeyID(encrypted, "k1")
+	if err == nil {
 		t.Error("expected decryption with the wrong key id to fail")
 	}
 }

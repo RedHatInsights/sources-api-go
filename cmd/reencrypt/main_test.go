@@ -40,7 +40,8 @@ func TestTransformLegacyCiphertext(t *testing.T) {
 
 	// And it must NOT be readable through the legacy path with the old key:
 	// the value moved columns, so it must have moved formats.
-	if _, err := util.DecryptLegacyCBC(transformed); err == nil {
+	_, err = util.DecryptLegacyCBC(transformed)
+	if err == nil {
 		t.Error("transformed value unexpectedly decrypted through the legacy path")
 	}
 }
@@ -48,7 +49,8 @@ func TestTransformLegacyCiphertext(t *testing.T) {
 func TestTransformLegacyCiphertextRejectsGarbage(t *testing.T) {
 	setupBackfillKeys(t)
 
-	if _, err := transformLegacyCiphertext("not-a-valid-ciphertext"); err == nil {
+	_, err := transformLegacyCiphertext("not-a-valid-ciphertext")
+	if err == nil {
 		t.Error("expected an error for undecryptable legacy input")
 	}
 }
@@ -127,7 +129,8 @@ func TestRotateGCMCiphertextUnknownID(t *testing.T) {
 
 	badID := "no-such-key"
 
-	if _, err := rotateGCMCiphertext(ciphertext, &badID); err == nil {
+	_, err = rotateGCMCiphertext(ciphertext, &badID)
+	if err == nil {
 		t.Error("expected an error for a key id that is not in the keyring")
 	}
 }
@@ -150,7 +153,7 @@ func TestMigrateRowDryRunBootstrap(t *testing.T) {
 		t.Errorf("expected dry-run on a valid row to report migrated, got status %d (%v)", result.status, result.err)
 	}
 
-	badRow := pendingAuth{ID: 43, PasswordHash: util.StringRef("garbage")}
+	badRow := pendingAuth{ID: 43, PasswordHash: new("garbage")}
 
 	result = migrateRow(nil, badRow, false, true)
 	if result.status != statusFailed {
@@ -195,7 +198,7 @@ func TestMigrateRowDryRunRotate(t *testing.T) {
 		t.Errorf("expected dry-run on a rotatable row to report migrated, got status %d (%v)", result.status, result.err)
 	}
 
-	noGcmRow := pendingAuth{ID: 46, PasswordHash: util.StringRef("legacy-value")}
+	noGcmRow := pendingAuth{ID: 46, PasswordHash: new("legacy-value")}
 
 	result = migrateRow(nil, noGcmRow, true, true)
 	if result.status != statusFailed {
@@ -225,12 +228,14 @@ func TestVerifyRoundTrip(t *testing.T) {
 		t.Fatalf("Encrypt failed: %v", err)
 	}
 
-	if err := verifyRoundTrip(good, "the-secret"); err != nil {
+	err = verifyRoundTrip(good, "the-secret")
+	if err != nil {
 		t.Errorf("fresh active-key ciphertext should verify: %v", err)
 	}
 
 	// Valid ciphertext, wrong plaintext: the byte-comparison branch.
-	if err := verifyRoundTrip(good, "another-secret"); err == nil {
+	err = verifyRoundTrip(good, "another-secret")
+	if err == nil {
 		t.Error("expected verification to fail for a different plaintext")
 	}
 
@@ -239,7 +244,8 @@ func TestVerifyRoundTrip(t *testing.T) {
 	// verification exists to catch before anything is written.
 	util.OverrideEncryptionKeyring(ring, "b")
 
-	if err := verifyRoundTrip(good, "the-secret"); err == nil {
+	err = verifyRoundTrip(good, "the-secret")
+	if err == nil {
 		t.Error("expected verification to fail for ciphertext the active key cannot decrypt")
 	}
 }
@@ -249,7 +255,8 @@ func TestVerifyRoundTrip(t *testing.T) {
 func TestVerifyRoundTripGarbage(t *testing.T) {
 	setupBackfillKeys(t)
 
-	if err := verifyRoundTrip("not-a-ciphertext", "the-secret"); err == nil {
+	err := verifyRoundTrip("not-a-ciphertext", "the-secret")
+	if err == nil {
 		t.Error("expected verification to fail for garbage ciphertext")
 	}
 }

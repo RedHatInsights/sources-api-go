@@ -95,6 +95,7 @@ func main() {
 	}
 
 	dao.Init()
+
 	database := dao.DB
 
 	remaining, err := countRemaining(database, *rotateKeys)
@@ -166,7 +167,8 @@ func main() {
 			lastID, migrated, skipped, failed, time.Since(startTime).Round(time.Second))
 	}
 
-	if remaining, err = countRemaining(database, *rotateKeys); err != nil {
+	remaining, err = countRemaining(database, *rotateKeys)
+	if err != nil {
 		l.Log.Errorf("Failed to recount rows awaiting migration: %v", err)
 	}
 
@@ -181,11 +183,11 @@ func main() {
 // remainingPredicate returns the WHERE clause selecting rows awaiting
 // migration in the given mode. It doubles as the progress meter and the
 // contract criterion from the rollout plan.
-func remainingPredicate(rotate bool) (string, []interface{}) {
+func remainingPredicate(rotate bool) (string, []any) {
 	if rotate {
 		// GCM rows not stamped with the active key. The NULL arm also heals
 		// rows written before key stamping existed.
-		return "password_hash_gcm IS NOT NULL AND (encryption_key_id IS NULL OR encryption_key_id != ?)", []interface{}{util.ActiveKeyID()}
+		return "password_hash_gcm IS NOT NULL AND (encryption_key_id IS NULL OR encryption_key_id != ?)", []any{util.ActiveKeyID()}
 	}
 
 	return "password_hash_gcm IS NULL AND password_hash IS NOT NULL", nil
@@ -257,7 +259,7 @@ func bootstrapRow(db *gorm.DB, row pendingAuth, dryRun bool) rowResult {
 
 	result := db.Model(&model.Authentication{}).
 		Where("id = ? AND password_hash_gcm IS NULL", row.ID).
-		Updates(map[string]interface{}{
+		Updates(map[string]any{
 			"password_hash_gcm": encrypted,
 			"encryption_key_id": util.ActiveKeyID(),
 		})
@@ -296,7 +298,7 @@ func rotateRow(db *gorm.DB, row pendingAuth, dryRun bool) rowResult {
 	// that already re-stamped the row makes this match zero rows.
 	result := db.Model(&model.Authentication{}).
 		Where("id = ? AND encryption_key_id IS NOT DISTINCT FROM ?", row.ID, row.EncryptionKeyID).
-		Updates(map[string]interface{}{
+		Updates(map[string]any{
 			"password_hash_gcm": encrypted,
 			"encryption_key_id": util.ActiveKeyID(),
 		})
@@ -327,7 +329,8 @@ func transformLegacyCiphertext(legacy string) (string, error) {
 		return "", fmt.Errorf("GCM encrypt: %w", err)
 	}
 
-	if err := verifyRoundTrip(encrypted, plaintext); err != nil {
+	err = verifyRoundTrip(encrypted, plaintext)
+	if err != nil {
 		return "", err
 	}
 
@@ -351,7 +354,8 @@ func rotateGCMCiphertext(ciphertext string, recordedID *string) (string, error) 
 		return "", fmt.Errorf("GCM encrypt: %w", err)
 	}
 
-	if err := verifyRoundTrip(encrypted, plaintext); err != nil {
+	err = verifyRoundTrip(encrypted, plaintext)
+	if err != nil {
 		return "", err
 	}
 

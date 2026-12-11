@@ -29,7 +29,8 @@ func TestGetPasswordPrefersGcmColumn(t *testing.T) {
 
 	auth := &Authentication{}
 
-	if err := auth.SetPassword(util.StringRef("gcm-value")); err != nil {
+	err := auth.SetPassword(new("gcm-value"))
+	if err != nil {
 		t.Fatalf("SetPassword failed: %v", err)
 	}
 
@@ -39,7 +40,8 @@ func TestGetPasswordPrefersGcmColumn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth.Password = util.StringRef(staleLegacy)
+
+	auth.Password = new(staleLegacy)
 
 	pass, err := auth.GetPassword()
 	if err != nil {
@@ -61,7 +63,7 @@ func TestGetPasswordFallsBackToLegacyColumn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	auth := &Authentication{Password: util.StringRef(legacy)}
+	auth := &Authentication{Password: new(legacy)}
 
 	pass, err := auth.GetPassword()
 	if err != nil {
@@ -82,10 +84,12 @@ func TestGetPasswordGcmFailureIsLoud(t *testing.T) {
 	// GCM ciphertext encrypted with a key that is not the one its stored key
 	// id names.
 	util.OverrideEncryptionKey(strings.Repeat("X", 32))
+
 	foreign, err := util.Encrypt("foreign-key-value")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	util.OverrideEncryptionKey(strings.Repeat("P", 32))
 
 	legacy, err := util.EncryptLegacyCBC("legacy-value")
@@ -94,12 +98,13 @@ func TestGetPasswordGcmFailureIsLoud(t *testing.T) {
 	}
 
 	auth := &Authentication{
-		PasswordGcm:     util.StringRef(foreign),
-		EncryptionKeyID: util.StringRef(util.ActiveKeyID()),
-		Password:        util.StringRef(legacy),
+		PasswordGcm:     new(foreign),
+		EncryptionKeyID: new(util.ActiveKeyID()),
+		Password:        new(legacy),
 	}
 
-	if _, err := auth.GetPassword(); err == nil {
+	_, err = auth.GetPassword()
+	if err == nil {
 		t.Error("expected GetPassword to fail loudly on an undecryptable GCM value, not fall back to the legacy column")
 	}
 }
@@ -116,7 +121,9 @@ func TestGetPasswordRoutesByStoredKeyID(t *testing.T) {
 	util.OverrideEncryptionKeyring(ring, "b")
 
 	auth := &Authentication{}
-	if err := auth.SetPassword(util.StringRef("written-under-b")); err != nil {
+
+	err := auth.SetPassword(new("written-under-b"))
+	if err != nil {
 		t.Fatalf("SetPassword failed: %v", err)
 	}
 
@@ -148,11 +155,12 @@ func TestGetPasswordUnknownKeyID(t *testing.T) {
 	}
 
 	auth := &Authentication{
-		PasswordGcm:     util.StringRef(encrypted),
-		EncryptionKeyID: util.StringRef("no-such-key"),
+		PasswordGcm:     new(encrypted),
+		EncryptionKeyID: new("no-such-key"),
 	}
 
-	if _, err := auth.GetPassword(); err == nil {
+	_, err = auth.GetPassword()
+	if err == nil {
 		t.Error("expected GetPassword to fail on an unknown encryption key id")
 	}
 }
@@ -167,9 +175,10 @@ func TestGetPasswordGcmWithoutKeyID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	auth := &Authentication{PasswordGcm: util.StringRef(encrypted)}
+	auth := &Authentication{PasswordGcm: new(encrypted)}
 
-	if _, err := auth.GetPassword(); err == nil {
+	_, err = auth.GetPassword()
+	if err == nil {
 		t.Error("expected GetPassword to fail on a GCM password with no encryption key id")
 	}
 }
@@ -179,7 +188,7 @@ func TestGetPasswordGcmWithoutKeyID(t *testing.T) {
 func TestGetPasswordLegacyColumnWithoutKey(t *testing.T) {
 	setupEncryptionKeys(t, false)
 
-	auth := &Authentication{Password: util.StringRef("some-legacy-ciphertext")}
+	auth := &Authentication{Password: new("some-legacy-ciphertext")}
 
 	_, err := auth.GetPassword()
 	if err == nil {
@@ -209,7 +218,8 @@ func TestSetPasswordDualWrite(t *testing.T) {
 
 	auth := &Authentication{}
 
-	if err := auth.SetPassword(util.StringRef("dual-write-me")); err != nil {
+	err := auth.SetPassword(new("dual-write-me"))
+	if err != nil {
 		t.Fatalf("SetPassword failed: %v", err)
 	}
 
@@ -251,7 +261,8 @@ func TestSetPasswordSingleWrite(t *testing.T) {
 
 	auth := &Authentication{}
 
-	if err := auth.SetPassword(util.StringRef("single-write-me")); err != nil {
+	err := auth.SetPassword(new("single-write-me"))
+	if err != nil {
 		t.Fatalf("SetPassword failed: %v", err)
 	}
 
@@ -269,7 +280,8 @@ func TestSetPasswordNil(t *testing.T) {
 
 	auth := &Authentication{}
 
-	if err := auth.SetPassword(nil); err != nil {
+	err := auth.SetPassword(nil)
+	if err != nil {
 		t.Fatalf("SetPassword(nil) failed: %v", err)
 	}
 
